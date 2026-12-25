@@ -31,7 +31,7 @@ flowchart TB
     C --> R
     TO -->|"checked again<br/>on the server"| R
     L --> G["Google Maps"]
-    classDef key fill:#18233e,stroke:#6fe5ab,color:#f2f5ff
+    classDef key fill:#1f6b4f,stroke:#1f6b4f,color:#ffffff
     class C,R,L key
 ```
 
@@ -51,7 +51,7 @@ flowchart TD
     E -->|no| G["Ignored: driving past<br/>or outside the marked spaces"]
     F --> H["Save the state of all spaces<br/>and draw the annotated frame"]
     G --> H
-    classDef key fill:#18233e,stroke:#6fe5ab,color:#f2f5ff
+    classDef key fill:#1f6b4f,stroke:#1f6b4f,color:#ffffff
     class E,F key
 ```
 
@@ -62,7 +62,7 @@ Two choices matter here:
 
 This is the real output for the lot in front of the Thad Cochran Center:
 
-![Timeline of seven parking spaces over 34 seconds. P01 opens at 7 seconds and the count goes from 1 to 2.](docs/parklens-timeline.svg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/parklens-timeline-dark.svg"><img src="docs/parklens-timeline.svg" width="100%" alt="Timeline of seven parking spaces over 34 seconds. P01 opens at 7 seconds and the count goes from 1 to 2."></picture>
 
 The chart also shows the main weakness. Near the end, three spaces flip to open within 0.17 seconds, which is too fast for three cars to leave. Each frame is judged alone, so the next step is smoothing: a space should change only after several frames agree.
 
@@ -78,7 +78,7 @@ flowchart LR
     C -->|no| Y["Ranked last"]
     C -->|yes| D["Sort by distance<br/>to the building"]
     D --> E["Top lot + directions"]
-    classDef key fill:#18233e,stroke:#6fe5ab,color:#f2f5ff
+    classDef key fill:#1f6b4f,stroke:#1f6b4f,color:#ffffff
     class E key
 ```
 
