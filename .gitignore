@@ -1,0 +1,17 @@
+.venv/
+# Uploaded footage stays local. Only the recorded counts for the demo lot are kept.
+data/*
+!data/student_source.json
+!data/dbc65984-1667-46fb-9eaa-c7a6f50f63b1/
+data/dbc65984-1667-46fb-9eaa-c7a6f50f63b1/*
+!data/dbc65984-1667-46fb-9eaa-c7a6f50f63b1/job.json
+runs/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.env.*
+*.key
+*.pt
+# USM's own campus maps: download them, don't redistribute them
+static/usm-hattiesburg-*.jpg

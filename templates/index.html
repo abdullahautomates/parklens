@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1111">
+  <title>ParkLens · Vision dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23163e2e'/%3E%3Ctext x='32' y='44' font-family='Arial' font-weight='800' font-size='34' text-anchor='middle' fill='%23dafa86'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="ParkLens vision dashboard"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>park<span class="brand-light">lens</span></span></a>
+      <nav class="view-switch" aria-label="ParkLens views">
+        <a class="view-tab student-view-link" href="/student"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>Student</a>
+        <a class="view-tab active" href="/" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10.5 6-3.5v10l-6-3.5"/></svg>Vision</a>
+      </nav>
+      <span class="model-pill" title="Detection runs locally with the YOLO26n model">YOLO26n · on-device AI</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="eyebrow"><span class="eyebrow-line"></span> VISION DASHBOARD</div>
+        <h1>Every space. <em>In focus.</em></h1>
+        <p>Upload parking footage, outline the spaces once, and local AI counts what’s open — frame by frame.</p>
+        <ol id="steps" class="stepper" aria-label="Analysis progress">
+          <li data-step="1"><span class="step-dot">1</span><span><b>Upload footage</b><small>MP4, MOV, WebM…</small></span></li>
+          <li data-step="2"><span class="step-dot">2</span><span><b>Mark spaces</b><small>4 corners each</small></span></li>
+          <li data-step="3"><span class="step-dot">3</span><span><b>Run AI analysis</b><small>YOLO26n, on this Mac</small></span></li>
+          <li data-step="4"><span class="step-dot">4</span><span><b>Review &amp; link</b><small>Playback + campus lot</small></span></li>
+        </ol>
+      </section>
+
+      <section class="dashboard" aria-labelledby="studioHeading">
+        <div class="section-heading"><h2 id="studioHeading">Analysis studio</h2><div id="statusPill" class="status-pill" role="status"><span class="status-dot"></span><span>Awaiting footage</span></div></div>
+
+        <div class="metrics">
+          <div class="metric metric-primary"><div class="metric-label">Open spaces</div><div class="metric-row"><strong id="availableCount">—</strong><span id="availableFraction">/ — MARKED</span></div><div class="metric-note"><span class="metric-note-dot green"></span> At the current video frame</div></div>
+          <div class="metric"><div class="metric-label">Occupied spaces</div><div class="metric-row"><strong id="occupiedCount">—</strong><span id="occupiedFraction">/ — MARKED</span></div><div class="metric-note"><span class="metric-note-dot coral"></span> Vehicle detected in space</div></div>
+          <div class="metric metric-total"><div class="metric-label">Marked spaces</div><div class="metric-row"><strong id="totalCount">0</strong><span>TOTAL</span></div><div class="metric-note">Spaces you outlined on the frame</div></div>
+        </div>
+
+        <div class="workspace-grid">
+          <div class="main-panel">
+            <div class="panel-header"><h3 id="viewerTitle">Footage viewer</h3><span class="panel-subtitle" id="viewerSubtitle">UPLOAD A VIDEO TO BEGIN</span></div>
+            <div id="emptyViewer" class="empty-viewer"><div class="empty-illustration" aria-hidden="true"><div class="lot-space s1"></div><div class="lot-space s2"><span class="little-car"></span></div><div class="lot-space s3"></div><div class="lot-space s4"><span class="little-car"></span></div><div class="sweep"></div></div><h3>Start with your footage</h3><p>Drop a parking-lot video on the upload box. You’ll outline each space on its first frame next.</p><label class="empty-cta" for="videoInput">Choose a video</label></div>
+            <div id="editorViewer" class="editor-viewer hidden"><div class="image-wrap"><img id="previewImage" alt="First frame of uploaded parking video"><svg id="spaceOverlay" aria-label="Click four corners for each parking space"></svg><div class="image-badge" aria-live="polite"><span class="badge-dot"></span><span id="imageBadgeText">Click corner 1 of 4 for space P01</span></div></div><div class="viewer-footer"><span class="kbd-hints"><kbd>Esc</kbd> cancel corners · <kbd>⌘Z</kbd> undo</span><span id="cornerHint">SPACE 01 · CORNER 1 OF 4</span><button id="backToPlayback" class="footer-button hidden" type="button">← Back to playback</button></div></div>
+            <div id="videoViewer" class="video-viewer hidden"><div class="video-grid"><div class="video-card"><div class="video-label"><span class="video-label-icon original-icon"></span> Original footage</div><video id="originalVideo" controls playsinline muted preload="metadata"></video></div><div class="video-card"><div class="video-label"><span class="video-label-icon ai-icon"></span> AI analysis <span class="video-tag">YOLO26n</span></div><video id="annotatedVideo" controls playsinline muted preload="metadata"></video></div></div><div class="viewer-footer"><span id="playbackTime">00:00 / 00:00</span><span class="footer-note">Counts follow playback · videos stay in sync</span><button id="editSpacesButton" class="footer-button" type="button">Edit spaces</button></div></div>
+          </div>
+
+          <aside class="side-panel" aria-label="Set up analysis">
+            <div class="setup-content">
+              <div class="step-label"><span class="step-number">1</span><span>Upload footage</span></div>
+              <label id="dropzone" class="dropzone" for="videoInput" tabindex="0" role="button" aria-describedby="uploadSubtitle"><input id="videoInput" type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/x-msvideo,video/x-matroska,video/webm,.mp4,.mov,.m4v,.avi,.mkv,.webm" hidden><span class="upload-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></span><span class="upload-text"><strong id="uploadTitle">Choose a video or drop it here</strong><small id="uploadSubtitle">MP4, MOV, AVI, MKV, WebM · up to 500 MB</small></span></label>
+
+              <div class="step-label second-step"><span class="step-number">2</span><span>Mark parking spaces</span></div>
+              <p class="instruction">Click the four corners of each space on the frame, going around its edge. Add as many as you need.</p>
+              <div class="space-list-header"><span>Marked spaces</span><span id="spaceListCount">0 SPACES</span></div>
+              <div id="spaceList" class="space-list"><div class="space-empty">Your spaces will appear here.</div></div>
+              <div class="editor-actions"><button id="undoButton" class="text-button" type="button" disabled>↶ Undo last</button><button id="clearButton" class="text-button" type="button" disabled>Clear all</button></div>
+
+              <div class="step-label"><span class="step-number">3</span><span>Run the analysis</span></div>
+              <button id="analyzeButton" class="analyze-button" type="button" disabled><span id="analyzeText">Run AI analysis</span><span class="button-arrow" aria-hidden="true">→</span></button>
+              <p id="analyzeHint" class="analyze-hint">Upload a video to get started.</p>
+              <div id="progressWrap" class="progress-wrap hidden"><div class="progress-track" role="progressbar" aria-label="Analysis progress" aria-valuemin="0" aria-valuemax="100"><span id="progressBar"></span></div><span id="progressText">Processing frames · 0%</span></div>
+              <p id="message" class="message" role="status"></p>
+
+              <div id="mappingPanel" class="mapping-panel hidden"><div class="step-label"><span class="step-number">4</span><span>Link to a campus lot <em class="optional-tag">optional</em></span></div><p>Only do this if you know this is a real USM campus camera viewing that lot. Unlinked spaces never count toward student availability.</p><div id="mappingForm"><label class="mapping-camera-label" for="mappingCameraName">Camera name or ID</label><input id="mappingCameraName" class="mapping-camera-input" type="text" maxlength="100" placeholder="e.g. Camera at Thad Cochran lot entrance"><div class="mapping-all"><label for="mappingAll">Assign every space to</label><select id="mappingAll"><option value="">Choose a lot…</option></select></div><div id="mappingRows" class="mapping-rows"></div><label class="mapping-confirm"><input id="mappingVerified" type="checkbox"> I verified this is a USM campus camera and these spaces belong to the selected lot(s).</label><button id="publishMapping" class="publish-button" type="button">Save campus link <span aria-hidden="true">→</span></button></div><span id="mappingMessage" class="mapping-message" role="status"></span><a class="student-open-link" href="/student">Open the student view →</a></div>
+            </div>
+            <div class="privacy-note"><span class="privacy-symbol" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><div><strong>Processed on this Mac</strong><span>Your videos and the model stay local. No cloud upload.</span></div></div>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <footer><span>© PARKLENS 2026</span><span>Vision made useful</span></footer>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

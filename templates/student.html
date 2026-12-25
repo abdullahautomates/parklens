@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f6ef">
+  <meta name="description" content="ParkLens finds permitted parking near your Southern Miss class and hands you off to Google Maps.">
+  <title>ParkLens · Southern Miss parking</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23163e2e'/%3E%3Ctext x='32' y='44' font-family='Arial' font-weight='800' font-size='34' text-anchor='middle' fill='%23dafa86'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='student.css', v=student_asset_version) }}">
+</head>
+<body>
+  <a class="skip-link" href="#assistantStage">Skip to content</a>
+  <div class="app-top">
+    <header class="header shell">
+      <a class="brand" href="/student" aria-label="ParkLens home"><span class="brand-mark" aria-hidden="true">P</span><span class="brand-word">park<b>lens</b></span></a>
+      <nav class="view-switch" aria-label="ParkLens views">
+        <a class="view-tab active" href="/student" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>Student</a>
+        <a id="visionDashboardLink" class="view-tab" href="/?job={{ vision_job_id }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10.5 6-3.5v10l-6-3.5"/></svg>Vision</a>
+      </nav>
+    </header>
+  </div>
+
+  <div class="shell">
+    <main id="assistantStage"><div id="stageContent">
+      <div class="context-bar">
+        <span class="campus-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Southern Miss · Hattiesburg</span>
+        <button id="dashboardNav" class="chip-button" type="button">Destinations</button>
+      </div>
+
+      <section id="classPrompt" class="class-prompt" aria-labelledby="classPromptHeading">
+        <h1 id="classPromptHeading" tabindex="-1">Class soon?<br><em>We’ll find you parking.</em></h1>
+        <article class="class-card">
+          <div class="class-card-top"><span class="up-next"><span class="pulse-dot" aria-hidden="true"></span>UP NEXT</span><span class="fixture-badge" title="Sample class for this demo — not your real timetable">DEMO SCHEDULE</span></div>
+          <div class="class-time"><span id="classTime">10:00 AM</span><span id="classCourse">ENG 101</span></div>
+          <h2 id="classDestination">Thad Cochran Center</h2><p id="classTitle">First-year seminar</p>
+          <div class="class-question"><strong>Heading to class?</strong><span>We’ll pick a lot that matches your permit.</span></div>
+          <button id="classYes" class="primary-action" type="button" disabled>Yes, find parking <span aria-hidden="true">→</span></button>
+          <button id="classNo" class="class-no" type="button">Not now — choose somewhere else</button>
+        </article>
+        <ol class="how-it-works" aria-label="How ParkLens works">
+          <li><span>1</span>Confirm your class</li>
+          <li><span>2</span>Get a permitted lot</li>
+          <li><span>3</span>Drive with Google Maps</li>
+        </ol>
+      </section>
+
+      <section id="dashboardIntro" class="intro hidden"><h1>Where are you <em>headed?</em></h1><p>Pick a building and we’ll find the closest lot for your permit.</p></section>
+
+      <div id="classJourney" class="journey-strip hidden">
+        <span class="journey-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span>
+        <span class="journey-text"><small><span id="journeyClass">ENG 101 · 10:00 AM</span> <span class="fixture-badge">DEMO CLASS</span></small><strong id="journeyDestination">Thad Cochran Center</strong></span>
+        <button id="changeDestination" class="chip-button" type="button">Change</button>
+      </div>
+
+      <section id="destinationControls" class="controls hidden" aria-labelledby="destinationHeading">
+        <div class="section-heading"><span class="step">1</span><h2 id="destinationHeading" tabindex="-1">Choose your destination</h2></div>
+        <div class="destination-grid" role="group" aria-label="Campus destination">
+          <button class="destination-card" data-destination="thad_cochran_center" aria-pressed="false" type="button"><span>Thad Cochran Center</span><small>Student union · Grid 7D</small><i aria-hidden="true"></i></button>
+          <button class="destination-card" data-destination="cook_library" aria-pressed="false" type="button"><span>Cook Library</span><small>Main library · Grid 6E</small><i aria-hidden="true"></i></button>
+          <button class="destination-card" data-destination="payne_center" aria-pressed="false" type="button"><span>Payne Center</span><small>Recreation · Grid 5D</small><i aria-hidden="true"></i></button>
+        </div>
+      </section>
+
+      <details id="permitSettings" class="disclosure permit-settings hidden"><summary><span class="permit-icon" aria-hidden="true">P</span><span>Permit: <strong id="permitSummary">Commuter + open</strong></span><span class="summary-action">Change</span></summary><div class="disclosure-body"><div class="mode-switch" role="group" aria-label="Parking mode"><button id="studentMode" class="active" aria-pressed="true" type="button">Student permit</button><button id="visitorMode" aria-pressed="false" type="button">Visitor</button></div><label id="permitWrap" class="permit-wrap"><span>Your permit</span><select id="permitSelect"><option value="commuter">Commuter + open</option><option value="residence">Residence + open</option><option value="faculty">Faculty / staff + open</option></select></label><p class="small-note">We only suggest lots your permit allows. Always check posted signs — reserved bays may have extra rules.</p></div></details>
+
+      <section id="results" class="results hidden" aria-labelledby="resultsHeading" aria-busy="false" tabindex="-1">
+        <div class="section-heading"><span class="step">2</span><h2 id="resultsHeading">Your parking pick</h2></div>
+        <p id="resultStatus" class="result-status" role="status">Choose a destination to see your recommendation.</p>
+        <article id="selectedLot" class="recommendation hidden" aria-labelledby="selectedName">
+          <div class="recommendation-top"><span id="pickLabel">BEST MATCH</span><span id="sourceTag">DEMO DATA</span></div>
+          <p id="destinationText" class="destination-text"></p><h3 id="selectedName"></h3>
+          <div class="availability"><strong id="openCount"></strong><span id="countScope"></span><span id="availabilityLabel" class="avail-pill"></span></div>
+          <div class="meter" aria-hidden="true"><span id="availabilityMeter"></span></div>
+          <p id="selectedDescription" class="permit-match"></p>
+          <p id="selectionReason" class="selection-reason"></p>
+          <a id="navigateLink" class="primary-action navigate-action hidden" target="_blank" rel="noopener noreferrer">Open Google Maps</a>
+          <p id="handoffNote" class="handoff-note hidden">Directions to the lot pin · check signs on arrival</p>
+          <button id="previewButton" class="primary-action" type="button">Preview on campus map</button>
+          <p id="routeCaption" class="route-caption">Illustrative route · not turn-by-turn navigation</p>
+          <p id="cardProvenance" class="card-provenance"></p>
+        </article>
+      </section>
+
+      <section id="voicePanel" class="voice-panel" aria-labelledby="voiceHeading">
+        <div class="voice-head"><span class="voice-orb" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></span><div><h2 id="voiceHeading">Prefer to talk?</h2><p id="liveAgentStatus" class="handsfree-status" role="status">Real-time voice conversation</p></div></div>
+        <div class="voice-controls">
+          <button id="liveAgentButton" class="handsfree-button" type="button" aria-pressed="false" aria-describedby="liveAgentStatus" disabled>Talk live</button>
+          <button id="talkButton" class="talk-button" type="button" disabled aria-describedby="voiceStatus" aria-pressed="false"><span id="talkLabel">Ask ParkLens</span><span class="optional">ONE QUESTION</span></button>
+        </div>
+        <button id="cancelVoice" class="text-button hidden" type="button">Cancel recording</button>
+        <p id="voiceStatus" class="voice-status" role="status" aria-atomic="true">Connecting voice…</p>
+        <div id="voiceConfirmation" class="voice-confirmation hidden" role="status"><p id="heardText"></p><p id="replyText"></p><button id="replayVoice" class="text-button hidden" type="button">Play spoken response</button></div>
+      </section>
+
+      <details id="otherLots" class="disclosure hidden"><summary><span>Other matching lots <span id="otherCount" class="count-badge"></span></span></summary><div class="disclosure-body"><p class="small-note">Same permit · sorted by distance to your destination. Tap one to switch.</p><div id="lotCards" class="lot-cards"></div></div></details>
+
+      <details id="mapDetails" class="disclosure map-details hidden"><summary><span>Campus map <span class="quiet">· route preview</span></span></summary><div class="disclosure-body map-body">
+        <div id="routeNotice" class="route-notice hidden" role="status"><strong>Route preview</strong><span id="routeSummary"></span><p>Illustrative lines, not road directions. The fixed blue start is not GPS.</p><p id="routeLimitation" class="hidden"></p></div>
+        <div class="map-toolbar"><div><strong id="mapTitle">Southern Miss · parking zones</strong><span id="mapSubtitle">USM 2024–25 map · approximate markers</span></div><div class="zoom-controls" role="group" aria-label="Map zoom"><button id="zoomOut" type="button" aria-label="Zoom out">−</button><button id="zoomIn" type="button" aria-label="Zoom in">+</button><button id="zoomReset" type="button">Reset</button></div></div>
+        <div id="mapViewport" class="map-viewport" tabindex="0" aria-label="Campus image map. Drag to pan, pinch to zoom. Keyboard: arrows to pan, plus and minus to zoom, zero to reset.">
+          <svg id="campusMap" viewBox="140 240 3100 2450" preserveAspectRatio="xMidYMid slice" role="img" aria-label="USM Hattiesburg parking image map with approximate lot markers">
+            <image id="mapImage" href="{{ url_for('static', filename='usm-hattiesburg-parking-zones-2024-25.jpg') }}" x="0" y="0" width="4974" height="3300" preserveAspectRatio="none"></image>
+            <g id="routeLayer"></g><g id="markerLayer"></g><g id="startLayer"></g>
+          </svg>
+          <span class="touch-hint" aria-hidden="true">Drag to pan · pinch or scroll to zoom</span>
+        </div>
+        <div class="map-key"><span><i class="key-dest"></i>Destination</span><span><i class="key-lot"></i>Matching lot (tap to pick)</span><span><i class="key-start"></i>Demo start, not GPS</span></div>
+        <p id="mapSource" class="small-note">Source: USM Department of Parking and Transit Services · 2024–25 Hattiesburg parking-zone image. Markers are approximate.</p>
+        <a class="back-link" href="#results">↑ Back to your parking pick</a>
+      </div></details>
+
+      <details class="disclosure evidence"><summary><span>How this works &amp; where the data comes from</span></summary><div class="disclosure-body evidence-body">
+        <h4>Parking availability</h4>
+        <p id="dataHeadline">Thad Cochran Lot uses recorded campus footage.</p>
+        <p id="freshnessText">Seven marked spaces in the Thad Cochran Center parking recording supply its recorded counts. Other lot counts are simulated. The image map does not report occupancy.</p>
+        <a href="/?job={{ vision_job_id }}">Watch the Thad Cochran Center recording →</a>
+        <a id="evidenceLink" class="hidden" href="/">View mapped recording →</a>
+        <p>An older four-space sample stays location-unverified and is never used for campus availability.</p>
+        <a href="/?job=cc5c411b-a01b-4ba6-9085-a7d6e61503a1">Older sample recording →</a>
+        <h4>Your class</h4>
+        <p>The class card is a fixed demo, not your real timetable. SOAR isn’t connected yet; real next-class integration is future work.</p>
+        <h4>Voice &amp; privacy</h4>
+        <p id="voiceSetup">“Ask ParkLens” records one short question (up to 12 seconds), processed in memory and never saved by ParkLens. “Talk live” is a real-time ElevenLabs conversation; your microphone stays on until you end it or leave the page. Every feature also works with the buttons alone.</p>
+      </div></details>
+      <p class="footnote">Always check posted permit signs before parking.</p>
+    </div></main>
+    <footer><span>PARKLENS</span><span>A clearer way to campus.</span></footer>
+  </div>
+  <script src="{{ url_for('static', filename='student-motion.js', v=student_asset_version) }}" defer></script>
+  <script src="{{ url_for('static', filename='student-agent.js', v=student_asset_version) }}" defer></script>
+  <script src="{{ url_for('static', filename='student.js', v=student_asset_version) }}" defer></script>
+</body>
+</html>

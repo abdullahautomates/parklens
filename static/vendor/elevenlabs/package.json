@@ -1,0 +1,7 @@
+{
+  "name": "@elevenlabs/client",
+  "version": "1.35.0",
+  "license": "MIT",
+  "source": "https://github.com/elevenlabs/packages",
+  "integrity": "sha512-lGz2XLj+0IsDp6FzL++LXxTTGx9gaQPcWMWIjKXqXhCCZnpUA47HF6Rl3dF/5g+KhMNcQUzAUlYxGFEYq2qI9g=="
+}

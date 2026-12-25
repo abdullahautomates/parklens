@@ -1,0 +1,186 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ParkLens · Judge flow QA</title>
+<style>body{margin:20px;background:#e8eddf;color:#163b2d;font:14px system-ui;display:flex;gap:28px;align-items:flex-start}iframe{width:390px;height:844px;border:2px solid #163b2d;border-radius:20px;background:#f7f6ef;flex:none}aside{max-width:650px}li{margin:8px 0}pre{white-space:pre-wrap}button{padding:11px;font:inherit;margin-right:5px}h1{font-size:25px}.pass{color:#246f46}.fail{color:#aa3021}</style>
+<iframe id="phone" src="/student" title="390 × 844 student phone"></iframe><aside><h1>ParkLens · Judge flow QA</h1><p>Real local recommendations · 390 × 844 phone · synthetic Chrome touch events · isolated voice doubles.</p><div><button id="initial">Class prompt</button><button id="pick">Parking card</button><button id="route">Route preview</button></div><h2 id="status">Running…</h2><ol id="checks"></ol><pre id="metrics"></pre></aside>
+<script>
+const phone=document.getElementById('phone'), checks=document.getElementById('checks');
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function check(condition,label){const item=document.createElement('li');item.className=condition?'pass':'fail';item.textContent=(condition?'PASS · ':'FAIL · ')+label;checks.append(item);if(!condition)throw new Error(label);}
+async function until(predicate){for(let i=0;i<150;i++){if(predicate())return;await delay(50);}throw new Error('Timed out waiting for UI');}
+let doc,win;
+function visible(d,id){return !d.getElementById(id).classList.contains('hidden');}
+async function settle(d){await until(()=>!d.getElementById('assistantStage').classList.contains('is-transitioning'));}
+async function talk(d){d.getElementById('talkButton').click();await until(()=>d.getElementById('talkLabel').textContent==='Tap to send');d.getElementById('talkButton').click();await delay(60);await until(()=>!d.getElementById('talkButton').disabled && d.getElementById('talkLabel').textContent==='Ask ParkLens');}
+phone.onload=async()=>{
+ doc=phone.contentDocument;win=phone.contentWindow;
+ try{
+  await until(()=>!doc.getElementById('classYes').disabled && doc.getElementById('voiceStatus').textContent.includes('Voice is off'));
+  const visionLink=doc.getElementById('visionDashboardLink');
+  check(visionLink && visionLink.getBoundingClientRect().height>=44 && visionLink.getBoundingClientRect().bottom<844,'Vision dashboard is an obvious touch-sized button on the initial screen');
+  check(visionLink.getAttribute('href')==='/?job=dbc65984-1667-46fb-9eaa-c7a6f50f63b1','Vision button opens the saved analysis directly');
+  check(doc.getElementById('dashboardNav').textContent.includes('Destinations'),'Student destination chooser is no longer ambiguously labeled Dashboard');
+  check(win.innerWidth===390 && win.innerHeight===844,'Phone viewport is 390 × 844');
+  check(doc.documentElement.scrollWidth===390,'Class prompt has no horizontal overflow');
+  check(visible(doc,'classPrompt') && !visible(doc,'destinationControls'),'Class question is the first decision; dashboard stays secondary');
+  check(doc.getElementById('classPrompt').textContent.includes('DEMO SCHEDULE'),'Hard-coded class is explicitly labeled demo schedule');
+  check(doc.getElementById('classDestination').textContent==='Thad Cochran Center','Demo class names Thad Cochran Center');
+  check(doc.getElementById('classYes').getBoundingClientRect().bottom<844,'Class Yes action fits on the initial phone screen');
+  check(doc.getElementById('talkButton').disabled,'Missing key disables voice without blocking the class flow');
+  doc.getElementById('classNo').click();await settle(doc);
+  check(!visible(doc,'classPrompt') && visible(doc,'destinationControls'),'Not now opens the manual dashboard');
+  doc.getElementById('dashboardNav').click();await settle(doc);doc.getElementById('dashboardNav').click();await settle(doc);
+  check(visible(doc,'destinationControls'),'Header Dashboard bypasses class choice');
+  doc.getElementById('dashboardNav').click();await settle(doc);doc.getElementById('classYes').click();
+  await until(()=>visible(doc,'selectedLot'));await settle(doc);
+  check(doc.getElementById('selectedName').textContent==='Thad Cochran Lot','Class Yes → permitted Thad Cochran Lot with Google Maps handoff');
+  check(visible(doc,'classJourney') && !visible(doc,'destinationControls'),'Class trip keeps destination buttons out of the recommendation step');
+  check(doc.getElementById('cardProvenance').textContent.includes('Thad Cochran Center parking lot'),'Parking card identifies the Cochran recording source');
+  const link=doc.getElementById('navigateLink'),url=new URL(link.href);
+  check(visible(doc,'navigateLink') && link.closest('#selectedLot')!==null,'Google Maps is a prominent action directly on the parking card');
+  check(url.origin==='https://www.google.com' && url.searchParams.get('destination')==='31.330034,-89.333004','Navigation link targets the sourced Thad Cochran Lot pin');
+  check(link.target==='_blank' && !url.searchParams.has('origin'),'External handoff opens separately without the fake map origin');
+  check(doc.getElementById('handoffNote').textContent.includes('lot pin'),'Handoff identifies the lot pin');
+  await delay(400);check(link.getBoundingClientRect().bottom<=844,'Google Maps action is visible immediately after class Yes');
+  check(visionLink.getBoundingClientRect().top>=0 && visionLink.getBoundingClientRect().bottom<844,'Vision dashboard stays reachable while viewing the recommendation');
+  for(const width of [320,390,430,1280]){phone.style.width=width+'px';await delay(60);check(doc.documentElement.scrollWidth===width,'No recommendation overflow at '+width+' px');}
+  phone.style.width='390px';
+  doc.getElementById('previewButton').click();await until(()=>doc.getElementById('mapDetails').open && !doc.getElementById('mapDetails').classList.contains('is-expanding'));
+  check(doc.getElementById('mapDetails').open && doc.querySelectorAll('#routeLayer path').length===2,'Preview opens labeled demo route with both segments');
+  check(doc.getElementById('routeNotice').textContent.includes('not GPS'),'Image route retains fixed-start / no-GPS wording');
+  const map=doc.getElementById('campusMap'),viewport=doc.getElementById('mapViewport');
+  const touch=(id,x,y)=>new win.Touch({identifier:id,target:viewport,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y});
+  const send=(type,touches)=>viewport.dispatchEvent(new win.TouchEvent(type,{bubbles:true,cancelable:true,touches,targetTouches:touches,changedTouches:touches}));
+  const rect=viewport.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+  const beforePan=map.getAttribute('viewBox');send('touchstart',[touch(1,x,y)]);send('touchmove',[touch(1,x+35,y+20)]);await delay(60);send('touchend',[]);
+  const afterPan=map.getAttribute('viewBox');check(beforePan!==afterPan,'One-finger Chrome touch pan changes the map view');
+  send('touchstart',[touch(1,x-40,y),touch(2,x+40,y)]);send('touchmove',[touch(1,x-80,y),touch(2,x+80,y)]);await delay(60);send('touchend',[]);
+  const afterPinch=map.getAttribute('viewBox');check(Number(afterPinch.split(' ')[2])<Number(afterPan.split(' ')[2]),'Two-finger Chrome pinch zooms the map');
+  doc.getElementById('zoomReset').click();check(Number(map.getAttribute('viewBox').split(' ')[2])===1600,'Reset recovers the destination view');
+  doc.getElementById('mapDetails').open=false;
+  doc.getElementById('permitSettings').open=true;
+  const select=doc.getElementById('permitSelect');select.value='residence';select.dispatchEvent(new win.Event('change'));await until(()=>doc.getElementById('selectedName').textContent==='Parking Garage');
+  check(!visible(doc,'navigateLink'),'Residence filter removes ineligible Thad Cochran Lot and its handoff');
+  select.value='commuter';select.dispatchEvent(new win.Event('change'));await until(()=>doc.getElementById('selectedName').textContent==='Thad Cochran Lot');doc.getElementById('permitSettings').open=false;
+  doc.getElementById('changeDestination').click();await settle(doc);
+  for(const button of doc.querySelectorAll('.destination-card')){
+    button.click();await until(()=>visible(doc,'selectedLot') && doc.getElementById('results').getAttribute('aria-busy')==='false' && doc.getElementById('destinationText').textContent.includes(button.querySelector('span').textContent));
+    check(visible(doc,'selectedLot'),'Manual destination '+button.querySelector('span').textContent+' produces a parking card');await settle(doc);
+  }
+  doc.querySelector('[data-destination="thad_cochran_center"]').click();await until(()=>doc.getElementById('selectedName').textContent==='Thad Cochran Lot');
+  doc.getElementById('otherLots').open=true;[...doc.querySelectorAll('.lot-card')].find(b=>b.textContent.includes('Kelley Lot')).click();await until(()=>doc.getElementById('selectedName').textContent==='Kelley Lot');await settle(doc);
+  check(doc.getElementById('selectedName').textContent==='Kelley Lot' && !visible(doc,'navigateLink'),'Alternative lot replaces card and never inherits stale navigation');
+  const vision=await fetch('/api/jobs/dbc65984-1667-46fb-9eaa-c7a6f50f63b1').then(r=>r.json());
+  check(vision.status==='complete' && vision.spaces.length===7,'Saved vision analysis remains complete with seven marked spaces');
+  await checkMotion();
+  await checkVoice();
+  await checkPresentationNavigation();
+  doc.getElementById('classYes').click();await until(()=>doc.getElementById('selectedName').textContent==='Thad Cochran Lot');await settle(doc);
+  document.getElementById('metrics').textContent=JSON.stringify({beforePan,afterPan,afterPinch},null,2);
+  document.getElementById('status').textContent='All checks passed';
+ }catch(error){document.getElementById('status').textContent='FAILED: '+error.message;}
+ finally{window.scrollTo({left:0,top:0,behavior:'instant'});await fetch('/_qa_result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:document.getElementById('status').textContent,checks:[...checks.children].map(c=>c.textContent),visibility_simulated:document.getElementById('metrics').dataset.visibilitySimulated==='true',asset_version:new URL(doc.querySelector('script[src*="student.js"]').src).searchParams.get('v')})});}
+};
+async function checkPresentationNavigation(){
+ phone.style.width='1280px';phone.style.height='900px';
+ phone.onload=null;
+ let loaded=new Promise(resolve=>phone.onload=resolve);
+ doc.getElementById('visionDashboardLink').click();await loaded;
+ const vd=phone.contentDocument;
+ check(vd.documentElement.scrollWidth===1280,'Vision dashboard fits the desktop presentation width');
+ await until(()=>vd.getElementById('viewerTitle')?.textContent==='Detection playback');
+ check(phone.contentWindow.location.search.includes('dbc65984-1667-46fb-9eaa-c7a6f50f63b1'),'Presentation button navigates into the saved vision workspace');
+ const original=vd.getElementById('originalVideo'),annotated=vd.getElementById('annotatedVideo');
+ check(original.src.endsWith('/original') && annotated.src.endsWith('/annotated'),'Vision restores original and YOLO-annotated video sources');
+ original.muted=true;annotated.muted=true;
+ original.preload='auto';annotated.preload='auto';original.load();annotated.load();
+ original.play().catch(()=>{});annotated.play().catch(()=>{});
+ await until(()=>original.readyState>=1 && annotated.readyState>=1);
+ original.pause();annotated.pause();original.currentTime=0;
+ await until(()=>vd.getElementById('availableCount').textContent==='1');
+ check(original.duration>34 && annotated.duration>34,'Both saved video files load playable metadata');
+ check(vd.getElementById('availableCount').textContent==='1' && vd.getElementById('occupiedCount').textContent==='6','Opening frame shows one open and six occupied marked space');
+ original.currentTime=10;
+ await until(()=>Math.abs(annotated.currentTime-10)<.4 && vd.getElementById('availableCount').textContent==='2');
+ check(vd.getElementById('occupiedCount').textContent==='5','Seeking to ten seconds synchronizes both videos and updates counts to two open/five occupied');
+ await until(()=>vd.getElementById('mappingMessage').textContent.includes('saved'));
+ check(!vd.getElementById('mappingForm').classList.contains('hidden') && vd.getElementById('mappingVerified').checked,'Identified Cochran recording restores its saved campus mapping');
+ loaded=new Promise(resolve=>phone.onload=resolve);
+ vd.querySelector('.student-view-link').click();await loaded;phone.onload=null;
+ doc=phone.contentDocument;win=phone.contentWindow;phone.style.width='390px';phone.style.height='844px';
+ await until(()=>!doc.getElementById('classYes').disabled);
+ check(visible(doc,'classPrompt') && !!doc.getElementById('visionDashboardLink'),'Student view returns to the class prompt with the Vision button intact');
+}
+async function checkMotion(){
+ await settle(doc);
+ // The connected Chrome test tab can be backgrounded by the host app.
+ // Exercise the visible-page animation path explicitly; this is not an FPS benchmark.
+ const visibilitySimulated=doc.hidden;
+ if(visibilitySimulated)Object.defineProperty(doc,'hidden',{configurable:true,get:()=>false});
+ document.getElementById('metrics').dataset.visibilitySimulated=String(visibilitySimulated);
+ for(const id of ['permitSettings','otherLots','mapDetails']){
+  const details=doc.getElementById(id),summary=details.querySelector('summary');
+  details.open=false;
+  const closed=details.getBoundingClientRect().height;
+  summary.click();
+  check(win.ParkLensMotion.reduced.matches ? details.open : (details.classList.contains('is-expanding') && details.getAnimations().length>0),id+' expands through a real height animation (or respects reduced motion)');
+  summary.click();summary.click();
+  await until(()=>!details.classList.contains('is-expanding'));
+  check(details.open && !details.style.height,id+' survives rapid reversal without a stuck height');
+  summary.click();await until(()=>!details.open && !details.classList.contains('is-expanding'));
+  check(Math.abs(details.getBoundingClientRect().height-closed)<2,id+' collapses cleanly');
+ }
+ const original=win.fetch.bind(win);
+ win.fetch=async(url,options)=>{
+  if(String(url).startsWith('/api/student/recommendations')){
+   await delay(180);
+   if(options?.signal?.aborted) throw new win.DOMException('Aborted','AbortError');
+  }
+  return original(url,options);
+ };
+ const before=doc.getElementById('selectedLot').getBoundingClientRect().height;
+ doc.querySelector('[data-destination="cook_library"]').click();
+ await delay(30);
+ check(visible(doc,'selectedLot') && Math.abs(doc.getElementById('selectedLot').getBoundingClientRect().height-before)<2,'Updating a destination retains the existing parking card and its height');
+ doc.querySelector('[data-destination="payne_center"]').click();
+ await until(()=>doc.getElementById('destinationText').textContent.includes('Payne Center') && doc.getElementById('results').getAttribute('aria-busy')==='false');await settle(doc);
+ check(!visible(doc,'navigateLink'),'Latest rapid destination choice wins; old navigation cannot return');
+ win.fetch=original;
+ check(!doc.getElementById('assistantStage').style.height && !doc.getElementById('assistantStage').style.opacity,'Screen transition leaves no fixed height or opacity behind');
+ const interrupted=win.ParkLensMotion.swap(()=>{});
+ Object.defineProperty(doc,'hidden',{configurable:true,get:()=>true});
+ await win.ParkLensMotion.swap(()=>{});await interrupted;
+ doc.dispatchEvent(new win.Event('visibilitychange'));
+ check(win.getComputedStyle(doc.getElementById('assistantStage')).opacity==='1' && doc.getElementById('assistantStage').getAnimations().length===0,'Backgrounding during a screen transition cannot leave an invisible screen');
+ delete doc.hidden;
+}
+async function checkVoice(){
+ const frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:0;top:0;width:390px;height:844px;opacity:0;pointer-events:none;z-index:-1';frame.src='/_voice_student';document.body.append(frame);
+ await new Promise(resolve=>frame.onload=resolve);
+ const d=frame.contentDocument,w=frame.contentWindow;
+ await until(()=>!d.getElementById('talkButton').disabled && !d.getElementById('classYes').disabled);
+ w.__voiceTest.answer='yes';await talk(d);
+ check(d.getElementById('selectedName').textContent==='Thad Cochran Lot' && visible(d,'classJourney'),'Spoken Yes selects the demo class and Thad Cochran Lot');
+ check(d.getElementById('heardText').textContent.includes('Yes') && d.getElementById('voiceConfirmation').closest('#voicePanel')!==null,'Transcript stays in one stable place without DOM reparenting');
+ check(w.__voiceTest.lastContext.screen==='class_prompt' && w.__voiceTest.lastContext.class_id==='demo-cochran-class','Recording carries the displayed class question and ID');
+ await until(()=>w.__voiceTest.played===1);
+ check(w.__voiceTest.played===1 && visible(d,'replayVoice'),'Spoken response plays and exposes replay');
+ check(w.__voiceTest.stopped>0,'Microphone tracks stop after sending');
+ d.getElementById('dashboardNav').click();await settle(d);w.__voiceTest.answer='no';await talk(d);
+ check(visible(d,'destinationControls') && !visible(d,'classPrompt'),'Spoken No opens the dashboard without selecting a class');
+ d.getElementById('dashboardNav').click();await settle(d);
+ w.__voiceTest.answer=null;w.__voiceTest.transcript='not now, choose somewhere else';await talk(d);
+ check(visible(d,'destinationControls') && !visible(d,'classPrompt'),'Full spoken Not now phrase opens the dashboard using real intent matching');
+ w.__voiceTest.transcript='Thad Cochran Center';await talk(d);
+ check(d.getElementById('selectedName').textContent==='Thad Cochran Lot','Thad Cochran Center transcript is matched to Thad Cochran Center by real resolver');
+ w.__voiceTest.transcript=null;await talk(d);
+ check(d.getElementById('selectedName').textContent==='Greene Lot','Named voice destination uses the same parking recommendation flow');
+ w.__voiceTest.deny=true;d.getElementById('talkButton').click();await until(()=>d.getElementById('voiceStatus').textContent.includes('blocked'));
+ check(!d.getElementById('talkButton').disabled,'Denied microphone explains fallback and allows retry');
+ w.__voiceTest.deny=false;w.__voiceTest.fail=true;await talk(d);
+ check(d.getElementById('selectedName').textContent==='Greene Lot','Provider failure keeps the existing recommendation');
+ d.querySelector('[data-destination="thad_cochran_center"]').click();await until(()=>d.getElementById('selectedName').textContent==='Thad Cochran Lot');
+ check(true,'Buttons still work after a voice failure');await settle(d);frame.remove();
+}
+document.getElementById('initial').onclick=()=>{if(!visible(doc,'classPrompt'))doc.getElementById('dashboardNav').click();win.scrollTo(0,0);window.scrollTo(0,0);};
+document.getElementById('pick').onclick=()=>{if(visible(doc,'classPrompt'))doc.getElementById('classYes').click();else doc.getElementById('results').scrollIntoView();};
+document.getElementById('route').onclick=()=>doc.getElementById('previewButton').click();
+</script></html>

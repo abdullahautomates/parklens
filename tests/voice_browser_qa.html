@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><title>ParkLens · Realtime agent QA</title>
+<style>body{font:14px system-ui;background:#f7f6ef;color:#173b2d;margin:20px;display:flex;gap:24px}iframe{width:390px;height:844px;border:1px solid #aaa;border-radius:18px}li{margin:8px 0}aside{max-width:650px}</style>
+<iframe id="phone" src="/_voice_student"></iframe><aside><h1>Realtime SDK integration QA</h1><h2 id="status">Running…</h2><ol id="checks"></ol></aside>
+<script>
+const phone=document.getElementById('phone'),checks=[];
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(test){for(let i=0;i<250;i++){if(test())return;await delay(30);}throw new Error('Timed out');}
+function check(value,label){checks.push({passed:!!value,label});const li=document.createElement('li');li.textContent=(value?'PASS · ':'FAIL · ')+label;document.getElementById('checks').append(li);if(!value)throw new Error(label);}
+phone.onload=async()=>{
+ phone.onload=null;const w=phone.contentWindow,d=w.document,$=id=>d.getElementById(id),t=w.__agentTest;
+ try{
+  await until(()=>!$('liveAgentButton').disabled && !$('classYes').disabled);
+  check(t.started===0,'Microphone conversation does not start before the user presses Talk live');
+  $('liveAgentButton').click();await until(()=>t.started===1 && $('replyText').textContent.includes('Hey'));
+  check($('liveAgentButton').textContent==='End conversation','Live session has an obvious End conversation control');
+  check(t.options.signedUrl.includes('test-only') && !('apiKey' in t.options),'SDK receives scoped session authorization, not the long-lived key');
+  check(t.options.connectionType==='websocket' && !!t.options.clientTools.parking_action,'Official SDK session is wired to the live parking tool');
+  check($('replyText').textContent.includes('Thad Cochran'),'Agent greeting appears as visible text immediately after connection');
+  async function invoke(parameters){const value=await t.options.clientTools.parking_action(parameters);await delay(120);return JSON.parse(value);}
+  const first=await invoke({action:'accept_class'});
+  check(first.success && $('selectedName').textContent==='Thad Cochran Lot','Agent Yes tool uses the class destination and shows Thad Cochran Lot');
+  check(first.selected_lot.source==='recorded','Tool result tells the agent that Cochran availability comes from recorded footage');
+  const state=await invoke({action:'get_state'});
+  check(state.state.selected_lot.id==='thad_cochran' && state.state.destination.id==='thad_cochran_center','Agent can read the current destination and selected lot');
+  await invoke({action:'select_lot',lot_id:'kelley'});
+  check($('selectedName').textContent==='Kelley Lot','Agent lot selection updates the same recommendation card');
+  const rejected=await invoke({action:'open_maps'});
+  check(!rejected.success && $('selectedName').textContent==='Kelley Lot','Missing handoff is returned as a tool error without changing the selected lot');
+  await invoke({action:'select_lot',lot_id:'thad_cochran'});
+  await invoke({action:'preview_route'});
+  check($('mapDetails').open && d.querySelectorAll('#routeLayer path').length===2,'Agent route preview uses the existing demo map');
+  check(t.updates.some(x=>x.includes('thad_cochran')),'UI state updates are sent back into conversation context');
+  for(const width of [320,390,430]){phone.style.width=width+'px';await delay(80);check(d.documentElement.scrollWidth===width,'No realtime voice UI overflow at '+width+'px');}
+  phone.style.width='390px';
+  check($('liveAgentButton').getBoundingClientRect().height>=44,'Live conversation control is touch-sized');
+  const endedTool=t.options.clientTools.parking_action;
+  $('liveAgentButton').click();await until(()=>t.ended===1);
+  check($('liveAgentButton').getAttribute('aria-pressed')==='false','Ending the conversation releases the SDK session');
+  check(!JSON.parse(await endedTool({action:'open_maps'})).success,'Tools from an ended conversation cannot change the app');
+  $('liveAgentButton').click();await until(()=>t.started===2);await delay(100);
+  t.options.onMessage({source:'user',message:'Hey Parklins'});
+  t.options.onMessage({source:'ai',message:'Hey! I have Thad Cochran Lot ready for you.'});
+  check($('heardText').textContent.includes('Hey Parklins') && $('replyText').textContent.includes('Thad Cochran'),'Streaming user/agent messages update the visible transcript');
+  Object.defineProperty(d,'hidden',{configurable:true,get:()=>true});d.dispatchEvent(new w.Event('visibilitychange'));
+  await until(()=>t.ended===2);
+  Object.defineProperty(d,'hidden',{configurable:true,get:()=>false});d.dispatchEvent(new w.Event('visibilitychange'));await delay(80);
+  check(t.started===2 && $('liveAgentButton').getAttribute('aria-pressed')==='false','Hidden page ends the session; returning does not silently restart it');
+  $('liveAgentButton').click();await until(()=>t.started===3);await delay(100);
+  let navigation=null;
+  w.navigation.addEventListener('navigate',event=>{if(event.destination.url.startsWith('https://www.google.com/maps/dir/')){navigation=event.destination.url;event.preventDefault();}});
+  await invoke({action:'open_maps'});
+  t.options.onModeChange({mode:'speaking'});
+  check(!navigation,'Maps waits for the agent spoken confirmation');
+  t.options.onInterruption();t.options.onModeChange({mode:'listening'});await delay(100);
+  check(!navigation,'Interrupting a spoken handoff cancels the pending navigation');
+  await invoke({action:'open_maps'});t.options.onModeChange({mode:'speaking'});
+  t.options.onModeChange({mode:'listening'});await until(()=>!!navigation);
+  check(new URL(navigation).searchParams.get('destination')==='31.330034,-89.333004','Agent Maps tool opens the current Thad Cochran pin in the same tab');
+  check(t.ended===3,'Navigation closes the live conversation before departure');
+  check(JSON.parse(w.sessionStorage.getItem('parklens.journey')).lot==='thad_cochran','Maps departure saves only the current validated trip');
+  const restored=new Promise(resolve=>phone.onload=resolve);
+  w.location.reload();await restored;phone.onload=null;
+  await until(()=>phone.contentDocument.getElementById('selectedName').textContent==='Thad Cochran Lot');
+  check(!phone.contentDocument.getElementById('navigateLink').classList.contains('hidden'),'Returning from Maps restores the selected lot and its handoff');
+  document.getElementById('status').textContent='All realtime agent checks passed';
+ }catch(error){document.getElementById('status').textContent='FAILED: '+error.message;checks.push({passed:false,label:error.stack});}
+ finally{await fetch('/_qa_result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({suite:'realtime-agent-sdk',status:document.getElementById('status').textContent,checks})});}
+};
+</script>
